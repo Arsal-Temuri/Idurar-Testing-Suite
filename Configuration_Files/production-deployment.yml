@@ -1,0 +1,73 @@
+name: Production Deployment
+
+on:
+  push:
+    branches: [ master, main ]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://your-app.onrender.com
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20.x'
+    
+    - name: Install backend dependencies
+      working-directory: ./backend
+      run: npm ci
+    
+    - name: Run tests
+      working-directory: ./backend
+      run: npm test
+      env:
+        NODE_ENV: test
+    
+    - name: Build frontend (if applicable)
+      if: hashFiles('frontend/package.json') != ''
+      working-directory: ./frontend
+      run: |
+        npm ci
+        npm run build
+    
+    - name: Deploy to Render (Production)
+      if: success()
+      run: |
+        echo "🚀 Deploying to production environment..."
+        echo "Production URL: https://your-app.onrender.com"
+        # Add your Render deploy hook here
+        # curl -X POST ${{ secrets.RENDER_PRODUCTION_DEPLOY_HOOK }}
+    
+    - name: Create Release
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: actions/create-release@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: ${{ github.ref }}
+        release_name: Release ${{ github.ref }}
+        draft: false
+        prerelease: false
+    
+    - name: Deployment Summary
+      if: always()
+      run: |
+        echo "## 🚀 Production Deployment" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "- **Environment**: Production" >> $GITHUB_STEP_SUMMARY
+        echo "- **Branch**: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Commit**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "🌐 Access production: https://your-app.onrender.com" >> $GITHUB_STEP_SUMMARY
